@@ -125,24 +125,6 @@ public class NetHandler {
 		return Jsoup.connect(url).ignoreContentType(true).userAgent(userAgent).header("Accept", acceptMethods).timeout(AddonDowner.HTTP_TIMEOUT);
 	}
 
-	public static void serverUploadAddonMeta(Map<String, String> params) throws IOException {
-		String url = "http://" + host + "/cgi-bin/addonmeta.cgi";
-		String testParams = "";
-		Connection connection = getConnection(url);
-		for (Map.Entry<String, String> param : params.entrySet()) {
-			connection = connection.data(param.getKey(), param.getValue());
-			if(testParams.length() > 1){
-				testParams += "&";
-			} else {
-				testParams += "?";
-			}
-			testParams += param.getKey() + "=" + param.getValue();
-		}
-		System.out.println(url + testParams);
-		Document document = connection.post();
-		System.out.println(document.body().toString());
-	}
-
 	public static String getFileNameFromUrl(String fileUrl) {
 		String filename = fileUrl.substring(fileUrl.lastIndexOf("/") + 1);
 		if(filename.contains("?")){
@@ -180,8 +162,9 @@ public class NetHandler {
 
 		while (!gotContact && retries < 10) {
 			try {
-				Connection.Response response = getConnection(url).execute();
-				if(response.statusCode() == 200){
+				// Any HTTP answer means we have network, api.curseforge.com answers 403/404 without a key
+				Connection.Response response = getConnection(url).ignoreHttpErrors(true).execute();
+				if(response.statusCode() > 0){
 					gotContact = true;
 				}
 			} catch (Exception e) {

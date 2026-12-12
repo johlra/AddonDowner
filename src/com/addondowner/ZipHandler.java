@@ -46,19 +46,24 @@ public class ZipHandler {
 	public void unzip() throws IOException {
 		if(writeToDisk) {
 			File destDir = new File(destDirectory);
-			if (!destDir.exists()) {
-				destDir.mkdirs();
+			if (!destDir.isDirectory()) {
+				throw new FileNotFoundException("WoW AddOns folder not found: " + destDirectory);
 			}
 		}
 		ZipInputStream zipIn = new ZipInputStream(new FileInputStream(zipFilePath));
 		ZipEntry entry = zipIn.getNextEntry();
 		// iterates over entries in the zip file
 		while (entry != null) {
+			String name = entry.getName().replace('\\', '/');
+			if (name.startsWith("/") || name.contains(":") || ("/" + name + "/").contains("/../")) {
+				zipIn.close();
+				throw new IOException("Refusing unsafe path in zip: " + entry.getName());
+			}
 			collectDir(entry);
 			String filePath = destDirectory + SEPARATOR + entry.getName();
 			if (!entry.isDirectory()) {
 				// if the entry is a file, extracts it
-				extractFile(zipIn, filePath, entry.getCrc());
+				extractFile(zipIn, filePath, name, entry.getCrc());
 			} else {
 				if(writeToDisk) {
 					// if the entry is a directory, make the directory
@@ -75,6 +80,10 @@ public class ZipHandler {
 	private void collectDir(ZipEntry entry) {
 		String filePath = entry.getName();
 		int indexOf = filePath.indexOf(SEPARATOR);
+		if (indexOf < 0) {
+			// a file in the root of the zip, not an addon dir
+			return;
+		}
 		String dir = filePath.substring(0, indexOf);
 		if(!topDirs.contains(dir)){
 			topDirs.add(dir);
@@ -87,10 +96,11 @@ public class ZipHandler {
 	 *
 	 * @param zipIn zipstream
 	 * @param filePath file
+	 * @param entryName name of the entry inside the zip, like "MyAddon/MyAddon.toc"
 	 * @param crc file zip crc
 	 * @throws IOException
 	 */
-	private void extractFile(ZipInputStream zipIn, String filePath, long crc) throws IOException {
+	private void extractFile(ZipInputStream zipIn, String filePath, String entryName, long crc) throws IOException {
 
 		// make dirs so we can extract file
 		int lastIndexOf = filePath.lastIndexOf(SEPARATOR);
@@ -100,15 +110,14 @@ public class ZipHandler {
 			dir.mkdirs();
 		}
 
-		// Checking if is toc
+		// Checking if is toc, they are directly in an addon dir: "MyAddon/MyAddon.toc"
 		String fileName = "";
 		boolean isToc = false;
-		//org.apache.commons.StringUtils.countMatches()
 		int amountDirs = 0;
-		for (int i = 0; i < filePath.length(); i++)
-			if (filePath.charAt(i) == SEPARATOR.charAt(0))
+		for (int i = 0; i < entryName.length(); i++)
+			if (entryName.charAt(i) == SEPARATOR.charAt(0))
 				amountDirs++;
-		if (filePath.endsWith(".toc") && amountDirs == 2) {
+		if (entryName.toLowerCase().endsWith(".toc") && amountDirs == 1) {
 			isToc = true;
 			fileName = filePath.substring(lastIndexOf + 1);
 		}

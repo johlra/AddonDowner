@@ -2,11 +2,13 @@ package com.addondowner;
 
 import javax.swing.*;
 import java.awt.event.*;
-import java.beans.PropertyChangeEvent;
-import java.beans.PropertyChangeListener;
 import java.util.ArrayList;
 import java.util.List;
 
+/**
+ * Shows the addon list as text (name;url;projectId per line) so it can be copied to another computer,
+ * and imports such a list.
+ */
 public class ViewAddonList extends JDialog {
 	private JPanel contentPane;
 	private JButton buttonCancel;
@@ -15,12 +17,13 @@ public class ViewAddonList extends JDialog {
 	private JTextPane helpTextPane;
 
 	public ViewAddonList() {
-		java.util.List<Addon> addons =  AddonDowner.allAddons;
-		String list = "";
-		for (Addon addon : addons) {
-			list += addon.getId() + ";" + addon.getName() + ";" + addon.getUrl() + "\n";
+		StringBuilder list = new StringBuilder();
+		synchronized (AddonDowner.allAddons) {
+			for (Addon addon : AddonDowner.allAddons) {
+				list.append(addon.getName()).append(";").append(addon.getUrl()).append(";").append(addon.getProjectId()).append("\n");
+			}
 		}
-		textPane1.setText(list);
+		textPane1.setText(list.toString());
 
 		setContentPane(contentPane);
 		setModal(true);
@@ -57,91 +60,77 @@ public class ViewAddonList extends JDialog {
 	}
 
 	private void onOK() {
-		List<Addon> addons = new ArrayList<Addon>();
-		String text = textPane1.getText();
-		String[] lines = text.split("\n");
+		String[] lines = textPane1.getText().split("\n");
 		List<FetchNewAddonWorker> workers = new ArrayList<FetchNewAddonWorker>();
 		for (String line : lines) {
+			if (line.trim().isEmpty()) {
+				continue;
+			}
 			String[] cols = line.split(";");
-			int id = 0;
 			String name = "";
 			String url = "";
-			if(cols.length == 3){
-				try {
-					id = Integer.parseInt(cols[0]);
-				} catch (NumberFormatException e1) {
-					// ignore wrong number
-				}
-				name = cols[1];
-				url = cols[2];
-			} else if(cols.length == 2){
-				name = cols[0];
-				url = cols[1];
-			} else if(cols.length == 1){
-				url = cols[0];
+			int projectId = 0;
+			if (cols.length >= 3 && isNumber(cols[0])) {
+				// old format: id;name;url (the id was the local list id, not usable)
+				name = cols[1].trim();
+				url = cols[2].trim();
+			} else if (cols.length >= 3) {
+				// name;url;projectId
+				name = cols[0].trim();
+				url = cols[1].trim();
+				projectId = CurseForge.parseProjectId(cols[2]);
+			} else if (cols.length == 2) {
+				name = cols[0].trim();
+				url = cols[1].trim();
+			} else {
+				url = cols[0].trim();
 			}
-			Addon addon = new Addon(0,"","");
-			if(id > 0){
-				addon = new Addon(name);
-			}
-			if(!name.equals("")){
-				addon.setName(name);
-			}
-			if(!url.equals("")){
-				addon.setUrl(url);
+			if (projectId == 0) {
+				projectId = CurseForge.parseProjectId(url);
 			}
 
+			// With a project id the worker sorts out duplicates itself (and upgrades old entries without one)
 			boolean hasAddon = false;
-			for (int i = 0; i < AddonDowner.allAddons.size(); i++) {
-				Addon listAddon = AddonDowner.allAddons.get(i);
-				if(listAddon.getName().equalsIgnoreCase(addon.getName()) || listAddon.getUrl().equalsIgnoreCase(addon.getUrl())){
-					hasAddon = true;
+			if (projectId == 0) {
+				synchronized (AddonDowner.allAddons) {
+					for (Addon listAddon : AddonDowner.allAddons) {
+						if ((!name.isEmpty() && listAddon.getName().equalsIgnoreCase(name)) || listAddon.getUrl().equalsIgnoreCase(url)) {
+							hasAddon = true;
+						}
+					}
 				}
 			}
 
-			if(!hasAddon){
-				FetchNewAddonWorker fetchNewAddonWorker = new FetchNewAddonWorker(addon.getUrl(), false, helpTextPane);
-				fetchNewAddonWorker.addPropertyChangeListener(new PropertyChangeListener() {
-					@Override
-					public void propertyChange(PropertyChangeEvent evt) {
-						if ("progress".equals(evt.getPropertyName())) {
-						} else if ("state".equals(evt.getPropertyName())){
-							if("DONE".equalsIgnoreCase(String.valueOf(evt.getNewValue()))){
-							} else if(!"STARTED".equalsIgnoreCase(String.valueOf(evt.getNewValue()))) {
-								System.out.print("unhandled state = " + evt.getNewValue() + "\n");
-							}
-						} else {
-							System.out.print("Unhandled property change: " + evt.getPropertyName() + " = " + evt.getNewValue() + "\n");
-						}
-						//System.out.print(String.format("Completed %d%%.\n", progress));
-					}
-				});
+			if (!hasAddon) {
+				FetchNewAddonWorker fetchNewAddonWorker = new FetchNewAddonWorker(url, projectId, helpTextPane);
 				workers.add(fetchNewAddonWorker);
 				fetchNewAddonWorker.execute();
 			}
 		}
-		Addon.saveAddonListToJson(addons);
 
 		boolean fetching = true;
-		while (fetching){
+		while (fetching) {
 			fetching = false;
-			String progress = "";
+			StringBuilder progress = new StringBuilder();
 			for (FetchNewAddonWorker fetchNewAddonWorker : workers) {
-				progress += fetchNewAddonWorker.getProgressText();
-				helpTextPane.setText(progress);
-				helpTextPane.revalidate();
-				helpTextPane.repaint();
+				progress.append(fetchNewAddonWorker.getProgressText());
 				if (!fetchNewAddonWorker.isDone()) {
 					fetching = true;
 				}
-				try {
-					Thread.sleep(100);
-				} catch (InterruptedException e) {
-					e.printStackTrace();
-				}
+			}
+			helpTextPane.setText(progress.toString());
+			try {
+				Thread.sleep(100);
+			} catch (InterruptedException e) {
+				e.printStackTrace();
 			}
 		}
+		Addon.saveAddonListToJson(AddonDowner.allAddons);
 		dispose();
+	}
+
+	private static boolean isNumber(String s) {
+		return s.trim().matches("\\d+");
 	}
 
 	private void onCancel() {

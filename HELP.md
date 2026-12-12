@@ -2,17 +2,36 @@
 
 The app has one main window that displays a table of all add ons you have added to it.
 
-First time start you should start with adding path to your wow addon dir (mine on the mac is "/Applications/World of Warcraft/Interface/AddOns") and fill in the wow launcher path (mine is "/Applications/World of Warcraft/World of Warcraft Launcher.app").
+### First start
+The app asks for two things and saves them in `config.json` (next to where you start the app):
+1. **Your CurseForge API key.** The curseforge.com website blocks programs, so the app uses the official CurseForge API. You get a free key at https://console.curseforge.com.
+2. **Which WoW version you play** (Retail, one of the Classic versions...). The app downloads the files made for that version.
 
-Then you can look at the checkboxes.   
-If "Auto update on launch" is checked the app will direct on start do a check for and do update on all addons in the table.    
-If "Quit after update" is checked the app will quit itself after all addons are updated.    
-If "Auto start WOW launcher" is checked the app will start what's in the field "WOW Launcher" direct on start of app, so if wow have something that needs to be downloaded it will do it at the same time as addons will be updated.   
+To change them later, close the app and edit `config.json`: `curseforge_api_key`, or set `wow_version_type_id` to 0 to be asked again.
 
-Then we have 3 buttons, "Launcher" will start what's in "WOW launcher", "Update all" will run the update of all addons and the last button "Add" will open a dialog that shows all addons in server directory, there you can select witch to use or add new from url.    
+Then fill in the path to your WoW addon dir, e.g. `C:\Program Files (x86)\World of Warcraft\_retail_\Interface\AddOns` (mine on the mac is "/Applications/World of Warcraft/_retail_/Interface/AddOns"), and the WoW launcher in "Run before update" if you want the app to start it.
 
-When selecting a addon (or multiple) we have 3 more buttons, "Delete" will remove the addon, "DeleteVersionInfo" will remove meta data for the addon forcing an update on next update, "Update" will update selected addons.    
+### Adding an addon
+Press "Add". Open the addon on curseforge.com and find **Project ID** in the "About Project" box on the right side of the page.
+Paste the Project ID (and the page URL if you like, it's only for your own reference) and press "Add". The addon is installed when the dialog closes.
+If the Project ID is in the clipboard when you press "Add" it's filled in for you.
 
-As for the first alpha version we have support for curse addons urls and elvui from tukui (that url will always be http://www.tukui.org/dl.php). Curse url is taken from each curse addons download button, like on the page "http://www.curse.com/addons/wow/deadly-boss-mods" you can right click on the "Download" button and get the link "http://www.curse.com/addons/wow/deadly-boss-mods/download" in your clipboard and you can paste it into the app.
+Some addon authors don't allow downloads outside the CurseForge app (Deadly Boss Mods is one). Those show "Manual download" in the table, download them by hand or get them from their GitHub page.
+
+Addons added with an old curse.com URL show "Needs Project ID": add them again with their Project ID and the old entry is updated.
+
+### The checkboxes
+If "Auto update on launch" is checked the app will direct on start do a check for and do update on all addons in the table.
+If "Quit after update" is checked the app will quit itself after all addons are updated.
+If "Do run before" is checked the app will start what's in the field "Run before update" direct on start of app, so if wow have something that needs to be downloaded it will do it at the same time as addons will be updated.
+
+### The buttons
+"RunBefore" will start what's in "Run before update" (e.g. the WoW launcher), "Update All" will check and update all addons, "Add" adds a new addon and "EditList" shows the addon list as text (see below).
+
+When selecting a addon (or multiple) we have 3 more buttons, "Delete" will remove the addon, "DeleteVersionInfo" will remove meta data for the addon forcing an update on next update, "Update" will update selected addons.
+
+### Same addons on another computer
+"EditList" shows your addon list as text, one `name;url;projectId` per line. Copy it, open "EditList" on the other computer, paste it and press "Import".
+You can also just copy `addons.json` (keep `config.json` to yourself, it has your API key).
 
 Good luck!

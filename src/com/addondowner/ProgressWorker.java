@@ -31,13 +31,18 @@ public class ProgressWorker extends SwingWorker<String, Addon> {
 					nbrUpdate++;
 				}
 			}
-			//TODO Need to check all UpdateToServerWorker too
 
 			//System.out.println("workers left " + nbrUpdate);
 		}
 
 
 		System.out.print("All update workers done, total time " + (new Date().getTime()-startTime.getTime()) + " ms");
+
+		// Save installed versions now, System.exit below doesn't go through the window close handler
+		synchronized (AddonDowner.allAddons) {
+			Addon.saveAddonListToJson(AddonDowner.allAddons);
+		}
+		Preference.saveAllPrefs(AddonDowner.allPrefs);
 
 		Boolean doAutoQuit = Preference.AUTO_QUIT_AFTER_UPDATE();
 		Boolean doCmdAfter = Preference.DO_CMD_AFTER();

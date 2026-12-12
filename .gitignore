@@ -1,0 +1,11 @@
+# Runtime files, config.json holds your CurseForge API key
+config.json
+addons.json
+download_cache/
+addon_downer*.db
+
+# Build output
+out/
+
+# IntelliJ per user files
+.idea/workspace.xml

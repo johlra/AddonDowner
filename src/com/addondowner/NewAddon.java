@@ -14,6 +14,7 @@ public class NewAddon extends JDialog {
 	private JPanel contentPane;
 	private JTextPane helpTextPane;
 	private JTextField txtURL;
+	private JTextField txtProjectId;
 	private JButton btnFetch;
 	private int progress;
 
@@ -27,7 +28,7 @@ public class NewAddon extends JDialog {
 			public void actionPerformed(ActionEvent e) {
 				btnFetch.setEnabled(false);
 				progress = 0;
-				FetchNewAddonWorker fetchNewAddonWorker = new FetchNewAddonWorker(txtURL.getText(), false, helpTextPane);
+				FetchNewAddonWorker fetchNewAddonWorker = new FetchNewAddonWorker(txtURL.getText(), CurseForge.parseProjectId(txtProjectId.getText()), helpTextPane);
 				fetchNewAddonWorker.addPropertyChangeListener(new PropertyChangeListener() {
 					@Override
 					public void propertyChange(PropertyChangeEvent evt) {
@@ -69,11 +70,14 @@ public class NewAddon extends JDialog {
 
 		try {
 			Clipboard clipboard = getToolkit().getSystemClipboard();
-			txtURL.setText((String) clipboard.getData(DataFlavor.stringFlavor));
-		} catch (UnsupportedFlavorException e) {
-			e.printStackTrace();
-		} catch (IOException e) {
-			e.printStackTrace();
+			String clip = ((String) clipboard.getData(DataFlavor.stringFlavor)).trim();
+			if (CurseForge.parseProjectId(clip) > 0) {
+				txtProjectId.setText(clip);
+			} else if (clip.startsWith("http")) {
+				txtURL.setText(clip);
+			}
+		} catch (UnsupportedFlavorException | IOException | IllegalStateException e) {
+			// nothing usable in the clipboard
 		}
 
 		txtURL.setEnabled(true);

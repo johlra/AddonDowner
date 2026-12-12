@@ -2,25 +2,25 @@ package com.addondowner;
 
 import javax.swing.*;
 import java.io.IOException;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 
 /**
  * Created by johlar on 12/03/15.
  *
+ * Adds an addon to the list. CurseForge addons are looked up through the API with their Project ID,
+ * the actual download is done by UpdateWorker afterwards.
+ * Progress reaches 100 only when the addon was added, so the dialog can stay open to show errors.
  */
 public class FetchNewAddonWorker extends SwingWorker<String, Addon> {
 
 	private final String url;
+	private final int projectId;
 	private final JTextPane helpTextPane;
-	private final boolean doServerUpload;
-	private String progress = "";
+	private volatile String progress = "";
 
-	public FetchNewAddonWorker(String url, boolean doServerUpload, JTextPane helpTextPane) {
-		this.url = url;
-		this.doServerUpload = doServerUpload;
+	public FetchNewAddonWorker(String url, int projectId, JTextPane helpTextPane) {
+		this.url = url == null ? "" : url.trim();
+		this.projectId = projectId;
 		this.helpTextPane = helpTextPane;
 	}
 
@@ -31,79 +31,110 @@ public class FetchNewAddonWorker extends SwingWorker<String, Addon> {
 	@Override
 	protected String doInBackground() throws Exception {
 		try {
-			updateStatus("Searching for addon", 0);
-			String fileUrl = NetHandler.getDataHrefFromUrl(url);
-			updateStatus("Found file " + fileUrl, 40);
-			updateStatus("Downloading...", 40);
-			String fileName = NetHandler.fileDownloader(fileUrl);
-			updateStatus("Have " + fileName, 80);
-
-			updateStatus("Extracting info", 80);
-			ZipHandler zipHandler = new ZipHandler(AddonDowner.TEMP_FILE_DIR + fileName);
-			zipHandler.unzip();
-			List<Toc> tocs = zipHandler.getTocs();
-			String title = Toc.getUniqueTitle(tocs);
-			System.out.println("Title: " + title);
-
-			String version = zipHandler.getUniqueVersion();
-			System.out.println("Version " + version);
-
-			List<String> topDirs = zipHandler.getTopDirs();
-			System.out.println(topDirs.toString());
-			updateStatus("Found title: " + title, 85);
-
-			if(doServerUpload) {
-				updateStatus("Fetching id", 85);
-				Map<String, String> params = new LinkedHashMap<String, String>();
-				params.put("addonId", "new");
-				params.put("addonName", title);
-				params.put("addonUrl", url);
-				params.put("fileName", fileName);
-				params.put("fileUrl", fileUrl);
-				params.put("version", version);
-
-				for (int i = 0; i < topDirs.size(); i++) {
-					params.put("dir" + i, topDirs.get(i));
-				}
-
-				for (int i = 0; i < tocs.size(); i++) {
-					Toc toc = tocs.get(i);
-					params.put("toc" + i + "name", toc.getName());
-					params.put("toc" + i + "title", toc.getTitle());
-					params.put("toc" + i + "version", toc.getVersion());
-					params.put("toc" + i + "crc", String.valueOf(toc.getCrc()));
-				}
-
-				NetHandler.serverUploadAddonMeta(params);
+			int pid = projectId > 0 ? projectId : CurseForge.parseProjectId(url);
+			if (pid > 0) {
+				addCurseForgeAddon(pid);
+			} else if (CurseForge.slugFromUrl(url) != null) {
+				updateStatus("A CurseForge addon needs its Project ID.\n"
+						+ "Open the addon page, find \"Project ID\" in the About Project box and enter it.", 1);
+				return "Failed";
+			} else if (url.isEmpty()) {
+				updateStatus("Enter a CurseForge Project ID (and the addon URL if you like)", 1);
+				return "Failed";
 			} else {
-				updateStatus("Adding to list", 85);
-				AddonDowner.allAddons.add(new Addon(0,title,url));
-				/*List<Addon> addons = new ArrayList<Addon>();
-				addons.add(new Addon(0, title, url));
-				Addon.saveAddonListToJson(addons);*/
+				addLegacyAddon();
 			}
-
 		} catch (IOException e1) {
 			e1.printStackTrace();
-			updateStatus("Error downloading addon:\n" + e1.getMessage(), 1);//http://www.curse.com/addons/wow/omen-threat-mter/download
-			//JOptionPane.showMessageDialog(helpTextPane, "Error downloading addon:\n" + e1.getMessage());
+			updateStatus("Error adding addon:\n" + e1.getMessage(), 1);
+			return "Failed";
 		}
 		updateStatus("Done", 100);
 		return "Done";
 	}
 
-	private void updateStatus(String progressMessage, int progress) {
-		this.progress += progressMessage + "\n";
-		helpTextPane.setText(this.progress);
-		setProgress(progress);
+	private void addCurseForgeAddon(int pid) throws IOException {
+		CurseForge curseForge = new CurseForge(Preference.CURSEFORGE_API_KEY());
+		updateStatus("Looking up CurseForge project " + pid, 10);
+		CurseForge.Mod mod = curseForge.getMod(pid);
+		updateStatus("Found: " + mod.getName() + " (" + mod.getWebsiteUrl() + ")", 40);
+
+		int flavor = Preference.WOW_VERSION_TYPE_ID();
+		CurseForge.ModFile file = curseForge.findLatestFile(mod, flavor);
+		if (file == null) {
+			updateStatus("Warning: no file for " + Preference.WOW_VERSION_NAME() + " yet, adding it anyway", 60);
+		} else {
+			updateStatus("Latest for " + Preference.WOW_VERSION_NAME() + ": " + file.getDisplayName() + " (" + file.getReleaseTypeName() + ")", 60);
+			if (!file.isDownloadable()) {
+				updateStatus("Warning: the author does not allow downloads outside the CurseForge app,\n"
+						+ "you will have to download this addon by hand", 60);
+			}
+		}
+
+		String slug = mod.getSlug() == null ? null : mod.getSlug().toLowerCase();
+		synchronized (AddonDowner.allAddons) {
+			for (Addon addon : AddonDowner.allAddons) {
+				if (addon.getProjectId() == pid) {
+					updateStatus(addon.getName() + " is already in the list", 90);
+					return;
+				}
+			}
+			// An addon from the old (pre API) days, give it the project id instead of adding a duplicate
+			for (Addon addon : AddonDowner.allAddons) {
+				if (addon.getProjectId() == 0
+						&& ((slug != null && slug.equals(CurseForge.slugFromUrl(addon.getUrl())))
+						|| mod.getName().equalsIgnoreCase(addon.getName()))) {
+					addon.setProjectId(pid);
+					addon.setName(mod.getName());
+					addon.setUrl(mod.getWebsiteUrl());
+					addon.setVersionDownloadPage("");
+					addon.setFileId(0);
+					updateStatus("Updated existing " + addon.getName() + " with the Project ID", 90);
+					return;
+				}
+			}
+			Addon addon = new Addon(0, mod.getName(), mod.getWebsiteUrl());
+			addon.setProjectId(pid);
+			AddonDowner.allAddons.add(addon);
+		}
+		updateStatus("Added " + mod.getName(), 90);
 	}
 
-	@Override
-	protected void process(List<Addon> chunks) {
-		super.process(chunks);
+	/**
+	 * The pre 2020 way for non CurseForge urls: scrape the page for a download link and read the name from the toc.
+	 */
+	private void addLegacyAddon() throws IOException {
+		updateStatus("Not a CurseForge addon, trying the old way", 0);
+		String fileUrl = NetHandler.getDataHrefFromUrl(url);
+		if (fileUrl == null || fileUrl.isEmpty()) {
+			throw new IOException("Found no download link on " + url);
+		}
+		updateStatus("Found file " + fileUrl, 40);
+		String fileName = NetHandler.fileDownloader(fileUrl);
+		updateStatus("Have " + fileName, 80);
+
+		ZipHandler zipHandler = new ZipHandler(AddonDowner.TEMP_FILE_DIR + fileName);
+		zipHandler.unzip();
+		List<Toc> tocs = zipHandler.getTocs();
+		String title = Toc.getUniqueTitle(tocs);
+		if (title.isEmpty()) {
+			title = fileName;
+		}
+		updateStatus("Found title: " + title, 85);
+		synchronized (AddonDowner.allAddons) {
+			AddonDowner.allAddons.add(new Addon(0, title, url));
+		}
 	}
-	@Override
-	protected void done() {
-		super.done();
+
+	private void updateStatus(final String progressMessage, int progress) {
+		this.progress += progressMessage + "\n";
+		final String text = this.progress;
+		SwingUtilities.invokeLater(new Runnable() {
+			@Override
+			public void run() {
+				helpTextPane.setText(text);
+			}
+		});
+		setProgress(progress);
 	}
 }

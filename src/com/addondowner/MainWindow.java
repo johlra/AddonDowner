@@ -91,8 +91,9 @@ public class MainWindow {
 						Date start = new Date();
 						updateWorkers = new ArrayList<UpdateWorker>();
 						for (int i = 0; i < tblAddon.getRowCount(); i++) {
-							if(((String) tblAddon.getValueAt(i, 0)).equalsIgnoreCase("No version")){
-								UpdateWorker updateWorker = new UpdateWorker(dtm, new Addon((String) tblAddon.getValueAt(i, 2)));
+							Addon addon = Addon.findByName((String) tblAddon.getValueAt(i, 2));
+							if(null != addon && ((String) tblAddon.getValueAt(i, 0)).equalsIgnoreCase("No version")){
+								UpdateWorker updateWorker = new UpdateWorker(dtm, addon);
 								updateWorkers.add(updateWorker);
 								updateWorker.execute();
 							}
@@ -334,8 +335,9 @@ public class MainWindow {
 					int[] selectedRows = tblAddon.getSelectedRows();
 					for (int aSelectedRow : selectedRows) {
 						String selectedData = (String) tblAddon.getValueAt(aSelectedRow, 2);
-						if (null != selectedData) {
-							addons.add(new Addon(selectedData));
+						Addon addon = null == selectedData ? null : Addon.findByName(selectedData);
+						if (null != addon) {
+							addons.add(addon);
 						}
 					}
 				} else {
@@ -369,7 +371,7 @@ public class MainWindow {
 
 	public static void main(String[] args) {
 		JFrame frame = new JFrame("MainWindow");
-		frame.setTitle(args[0]);
+		frame.setTitle(args[0] + " - " + Preference.WOW_VERSION_NAME());
 		frame.setContentPane(new MainWindow().mainPanel);
 		frame.setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
 		frame.addWindowListener(new java.awt.event.WindowAdapter() {

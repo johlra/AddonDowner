@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Builds out/AddonDowner.jar from the command line.
+  The GUI is made with IntelliJ GUI Designer (.form files), so this uses IntelliJ's Javac2 task to compile them.
+
+    ant -Didea.home=/path/to/intellij
+-->
+<project name="AddonDowner" default="jar">
+	<property name="idea.home" value="${user.home}/.local/share/JetBrains/Toolbox/apps/intellij-idea-ultimate"/>
+
+	<path id="javac2.classpath">
+		<fileset dir="${idea.home}/plugins/java/lib" includes="intellij.java.compiler.antTasks.jar,intellij.java.guiForms.compiler.jar,intellij.java.compiler.instrumentationUtil*.jar"/>
+		<fileset dir="${idea.home}/lib" includes="*.jar"/>
+	</path>
+
+	<target name="clean">
+		<delete dir="out"/>
+	</target>
+
+	<target name="jar" depends="clean">
+		<taskdef name="javac2" classname="com.intellij.ant.Javac2" classpathref="javac2.classpath"/>
+		<mkdir dir="out/classes"/>
+		<javac2 srcdir="src" destdir="out/classes" release="8" encoding="UTF-8" includeantruntime="false">
+			<classpath>
+				<fileset dir="lib" includes="*.jar"/>
+				<fileset dir="${idea.home}/lib" includes="forms_rt.jar"/>
+			</classpath>
+		</javac2>
+		<unzip dest="out/classes" overwrite="false">
+			<fileset dir="${idea.home}/lib" includes="forms_rt.jar"/>
+			<patternset excludes="META-INF/**"/>
+		</unzip>
+		<jar destfile="out/AddonDowner.jar" basedir="out/classes" manifest="src/META-INF/MANIFEST.MF">
+			<zipgroupfileset dir="lib" includes="*.jar"/>
+		</jar>
+	</target>
+</project>

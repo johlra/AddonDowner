@@ -20,22 +20,14 @@ public class Toc {
 	}
 
 	public Toc(String fileName, StringBuilder fileContent, long crc) {
-		String version = "";
-		int versionIndex = fileContent.indexOf("## X-Curse-Packaged-Version:");
-		if (versionIndex < 1) {
-			versionIndex = fileContent.indexOf("## Version:");
-		}
-		if (versionIndex > 0) {
-			version = removeColorMeta(fileContent.substring(fileContent.indexOf(":", versionIndex) + 1, fileContent.indexOf("\n", versionIndex))).trim();
+		String version = tocField(fileContent, "X-Curse-Packaged-Version");
+		if (version.isEmpty()) {
+			version = tocField(fileContent, "Version");
 		}
 
-		String title = "";
-		int titleIndex = fileContent.indexOf("## X-Curse-Project-Name:");
-		if (titleIndex < 1) {
-			titleIndex = fileContent.indexOf("Title:");
-		}
-		if (titleIndex > 0) {
-			title = removeColorMeta(fileContent.substring(fileContent.indexOf(":", titleIndex) + 1, fileContent.indexOf("\n", titleIndex))).trim();
+		String title = tocField(fileContent, "X-Curse-Project-Name");
+		if (title.isEmpty()) {
+			title = tocField(fileContent, "Title");
 		}
 
 		this.name = fileName;
@@ -116,6 +108,22 @@ public class Toc {
 			}
 		}
 		return title;
+	}
+
+	/** Value of a "## Key: value" line, "" if missing. */
+	private String tocField(CharSequence content, String key) {
+		for (String line : content.toString().split("\r?\n")) {
+			String trimmed = line.replace("﻿", "").trim();
+			if (!trimmed.startsWith("##")) {
+				continue;
+			}
+			String rest = trimmed.substring(2).trim();
+			int colon = rest.indexOf(':');
+			if (colon > 0 && rest.substring(0, colon).trim().equalsIgnoreCase(key)) {
+				return removeColorMeta(rest.substring(colon + 1)).trim();
+			}
+		}
+		return "";
 	}
 
 	private String removeColorMeta(String data) {

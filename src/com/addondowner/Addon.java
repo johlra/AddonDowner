@@ -22,6 +22,10 @@ public class Addon implements Comparable<Addon> {
 	String versionDownloadPage;
 	String version;
 	boolean selected;
+	/** CurseForge project id, 0 if not a CurseForge addon (or not set yet). */
+	int projectId;
+	/** CurseForge file id of the installed file, 0 if nothing installed. */
+	long fileId;
 
 	public Addon(int id, String name, String url) {
 		this.id = id;
@@ -54,17 +58,29 @@ public class Addon implements Comparable<Addon> {
 		this.selected = selected;
 	}
 
-	public Addon(String addonName) {
-		for (int i = 0; i < AddonDowner.allAddons.size(); i++) {
-			Addon addon = AddonDowner.allAddons.get(i);
-			if(addon.getName().equalsIgnoreCase(addonName)){
-				this.id = addon.getId();
-				this.name = addon.getName();
-				this.url = addon.getUrl();
-				this.versionDownloadPage = addon.getVersionDownloadPage();
-				this.version = addon.getVersionDownloadPage();
-				this.selected = false;
+	/** The addon in AddonDowner.allAddons with this name, or null. */
+	public static Addon findByName(String addonName) {
+		synchronized (AddonDowner.allAddons) {
+			for (Addon addon : AddonDowner.allAddons) {
+				if (addon.getName().equalsIgnoreCase(addonName)) {
+					return addon;
+				}
 			}
+		}
+		return null;
+	}
+
+	public Addon(String addonName) {
+		Addon addon = findByName(addonName);
+		if (addon != null) {
+			this.id = addon.getId();
+			this.name = addon.getName();
+			this.url = addon.getUrl();
+			this.versionDownloadPage = addon.getVersionDownloadPage();
+			this.version = addon.getVersion();
+			this.projectId = addon.getProjectId();
+			this.fileId = addon.getFileId();
+			this.selected = false;
 		}
 
 /*
@@ -126,7 +142,7 @@ public class Addon implements Comparable<Addon> {
 	}
 
 	public String getVersionDownloadPage() {
-		return versionDownloadPage;
+		return versionDownloadPage == null ? "" : versionDownloadPage;
 	}
 
 	public void setVersionDownloadPage(String versionDownloadPage) {
@@ -139,6 +155,26 @@ public class Addon implements Comparable<Addon> {
 
 	public void setVersion(String version) {
 		this.version = version;
+	}
+
+	public int getProjectId() {
+		return projectId;
+	}
+
+	public void setProjectId(int projectId) {
+		this.projectId = projectId;
+	}
+
+	public long getFileId() {
+		return fileId;
+	}
+
+	public void setFileId(long fileId) {
+		this.fileId = fileId;
+	}
+
+	public boolean isCurseForge() {
+		return projectId > 0;
 	}
 
 	public static Addon fetchOnNameOrUrl(String name, String url) {
@@ -237,6 +273,6 @@ public class Addon implements Comparable<Addon> {
 		if(urlDiff != 0){
 			return urlDiff;
 		}
-		return versionDownloadPage.compareToIgnoreCase(a.getVersionDownloadPage());
+		return getVersionDownloadPage().compareToIgnoreCase(a.getVersionDownloadPage());
 	}
 }

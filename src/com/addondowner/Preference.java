@@ -58,7 +58,10 @@ public class Preference {
 				"auto_quit_after_update",
 				"window_pos",
 				"window_size",
-				"network_check_url"};
+				"network_check_url",
+				"curseforge_api_key",
+				"wow_version_type_id",
+				"wow_version_name"};
 		if(null == prefs){
 			prefs = new Preference[0];
 		}
@@ -91,7 +94,10 @@ public class Preference {
 							value = "C:\\Program Files (x86)\\World of Warcraft\\Interface\\AddOns";
 							break;
 						case "network_check_url":
-							value = "www.curseforge.com";
+							value = "api.curseforge.com";
+							break;
+						case "wow_version_type_id":
+							value = 0;
 							break;
 						case "window_size":
 							value = "800;500";
@@ -197,6 +203,47 @@ public class Preference {
 
 	public static String NETWORK_CHECK_URL() {
 		return (String) getPref("network_check_url");
+	}
+
+	/** From config.json, or the CURSEFORGE_API_KEY environment variable if not set there. */
+	public static String CURSEFORGE_API_KEY() {
+		Object value = getPref("curseforge_api_key");
+		if (value instanceof String && !((String) value).trim().isEmpty()) {
+			return ((String) value).trim();
+		}
+		String env = System.getenv("CURSEFORGE_API_KEY");
+		return env == null ? "" : env.trim();
+	}
+	public static void CURSEFORGE_API_KEY(String value) {
+		setPref("curseforge_api_key", value);
+	}
+
+	/** CurseForge gameVersionTypeId for the WoW flavor, e.g. 517 = Retail. 0 = not chosen yet. */
+	public static int WOW_VERSION_TYPE_ID() {
+		Object value = getPref("wow_version_type_id");
+		// Gson reads all JSON numbers as Double
+		if (value instanceof Number) {
+			return ((Number) value).intValue();
+		}
+		if (value instanceof String) {
+			try {
+				return Integer.parseInt(((String) value).trim());
+			} catch (NumberFormatException e) {
+				return 0;
+			}
+		}
+		return 0;
+	}
+	public static void WOW_VERSION_TYPE_ID(int value) {
+		setPref("wow_version_type_id", value);
+	}
+
+	public static String WOW_VERSION_NAME() {
+		Object value = getPref("wow_version_name");
+		return value == null ? "" : String.valueOf(value);
+	}
+	public static void WOW_VERSION_NAME(String value) {
+		setPref("wow_version_name", value);
 	}
 
 	private static void setPref(String prefName, Object value) {
