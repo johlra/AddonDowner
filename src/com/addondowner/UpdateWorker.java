@@ -39,6 +39,8 @@ public class UpdateWorker extends SwingWorker<String, Addon> {
 				updateFromGitHub(GitHub.parseRepo(addon.getUrl()));
 			} else if (WoWInterface.parseId(addon.getUrl()) > 0) {
 				updateFromWoWInterface(WoWInterface.parseId(addon.getUrl()));
+			} else if (Tukui.parseSlug(addon.getUrl()) != null) {
+				updateFromTukui(Tukui.parseSlug(addon.getUrl()));
 			} else if (CurseForge.slugFromUrl(addon.getUrl()) != null) {
 				setStatus("Needs Project ID, add it again");
 			} else {
@@ -119,6 +121,27 @@ public class UpdateWorker extends SwingWorker<String, Addon> {
 		File zip = wowInterface.download(file, new File(AddonDowner.TEMP_FILE_DIR));
 		setProgress(50);
 		install(zip, file.getDate(), file.getDownloadUrl(), file.getVersion());
+	}
+
+	private void updateFromTukui(String slug) throws IOException {
+		Tukui tukui = new Tukui();
+		Tukui.AddonInfo info = tukui.getAddon(slug);
+		setProgress(20);
+
+		if (!info.supports(Preference.WOW_VERSION_TYPE_ID())) {
+			setStatus("No file for " + Preference.WOW_VERSION_NAME());
+			return;
+		}
+		if (info.getReleaseId() == addon.getFileId() && !addon.getVersionDownloadPage().isEmpty()) {
+			setStatus("Up to date (" + addon.getVersion() + ")");
+			return;
+		}
+
+		setStatus("Downloading " + info.getName() + " " + info.getVersion());
+		File zip = tukui.download(info, new File(AddonDowner.TEMP_FILE_DIR));
+		setProgress(50);
+		// the download link has a one time token, remember the page instead
+		install(zip, info.getReleaseId(), info.getWebUrl(), info.getVersion());
 	}
 
 	/**

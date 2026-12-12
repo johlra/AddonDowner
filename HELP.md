@@ -29,6 +29,11 @@ Press "Add", paste the addon's WoWInterface page URL, like `https://www.wowinter
 A WoWInterface addon has just one file, usually made for all WoW versions, so it's installed whatever WoW version you chose. The add dialog shows when it was last uploaded, check that it's not years old.
 Addons added with an old WoWInterface URL (like `.../downloads/download5108-Clique`) are updated this way too.
 
+### Adding ElvUI or Tukui from tukui.org
+Press "Add", paste `https://tukui.org/elvui` (or `https://tukui.org/tukui`), leave Project ID empty and press "Add". Those two are the only addons on tukui.org.
+One zip covers every WoW version the addon supports. If it doesn't support yours (Tukui doesn't have WoW Forever, for example) it shows "No file for ..." instead of installing.
+The old `http://www.tukui.org/dl.php` ElvUI URL works too.
+
 ### GitHub limit
 Without a login GitHub allows 60 checks an hour, about one per GitHub addon on each update. If you have many GitHub addons, create a token at https://github.com/settings/tokens (no permissions needed) and put it in `github_token` in `config.json`.
 

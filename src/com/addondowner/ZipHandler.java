@@ -75,6 +75,10 @@ public class ZipHandler {
 			entry = zipIn.getNextEntry();
 		}
 		zipIn.close();
+		if (topDirs.isEmpty()) {
+			// e.g. an error page instead of a zip
+			throw new IOException("Not an addon zip, no addon folders in " + new File(zipFilePath).getName());
+		}
 	}
 
 	private void collectDir(ZipEntry entry) {

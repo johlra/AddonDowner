@@ -99,7 +99,7 @@
               <background color="-1118482"/>
               <editable value="false"/>
               <enabled value="true"/>
-              <text value="CurseForge: open the addon on curseforge.com, copy the &quot;Project ID&quot; from the About Project box (and the page URL if you like) and press Add.&#10;&#10;GitHub: paste the addon's GitHub page URL, like https://github.com/DeadlyBossMods/DeadlyBossMods, leave Project ID empty and press Add. The addon must publish zip files under Releases.&#10;&#10;WoWInterface: paste the addon's page URL, like https://www.wowinterface.com/downloads/info5108-Clique.html, leave Project ID empty and press Add."/>
+              <text value="CurseForge: open the addon on curseforge.com, copy the &quot;Project ID&quot; from the About Project box (and the page URL if you like) and press Add.&#10;&#10;GitHub: paste the addon's GitHub page URL, like https://github.com/DeadlyBossMods/DeadlyBossMods, leave Project ID empty and press Add. The addon must publish zip files under Releases.&#10;&#10;WoWInterface: paste the addon's page URL, like https://www.wowinterface.com/downloads/info5108-Clique.html, leave Project ID empty and press Add.&#10;&#10;Tukui (ElvUI and Tukui): paste https://tukui.org/elvui or https://tukui.org/tukui and press Add."/>
             </properties>
           </component>
         </children>
