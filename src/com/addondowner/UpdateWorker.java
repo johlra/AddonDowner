@@ -37,6 +37,8 @@ public class UpdateWorker extends SwingWorker<String, Addon> {
 				updateFromCurseForge();
 			} else if (GitHub.parseRepo(addon.getUrl()) != null) {
 				updateFromGitHub(GitHub.parseRepo(addon.getUrl()));
+			} else if (WoWInterface.parseId(addon.getUrl()) > 0) {
+				updateFromWoWInterface(WoWInterface.parseId(addon.getUrl()));
 			} else if (CurseForge.slugFromUrl(addon.getUrl()) != null) {
 				setStatus("Needs Project ID, add it again");
 			} else {
@@ -100,6 +102,23 @@ public class UpdateWorker extends SwingWorker<String, Addon> {
 		File zip = gitHub.download(asset, new File(AddonDowner.TEMP_FILE_DIR));
 		setProgress(50);
 		install(zip, asset.getId(), asset.getDownloadUrl(), match.getRelease().getTagName());
+	}
+
+	private void updateFromWoWInterface(int addonId) throws IOException {
+		WoWInterface wowInterface = new WoWInterface();
+		WoWInterface.FileDetails file = wowInterface.getDetails(addonId);
+		setProgress(20);
+
+		// a new upload gets a new date
+		if (file.getDate() == addon.getFileId() && !addon.getVersionDownloadPage().isEmpty()) {
+			setStatus("Up to date (" + addon.getVersion() + ")");
+			return;
+		}
+
+		setStatus("Downloading " + file.getName() + " " + file.getVersion());
+		File zip = wowInterface.download(file, new File(AddonDowner.TEMP_FILE_DIR));
+		setProgress(50);
+		install(zip, file.getDate(), file.getDownloadUrl(), file.getVersion());
 	}
 
 	/**

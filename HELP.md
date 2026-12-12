@@ -11,20 +11,26 @@ To change them later, close the app and edit `config.json`: `curseforge_api_key`
 
 Then fill in the path to your WoW addon dir, e.g. `C:\Program Files (x86)\World of Warcraft\_retail_\Interface\AddOns` (mine on the mac is "/Applications/World of Warcraft/_retail_/Interface/AddOns"), and the WoW launcher in "Run before update" if you want the app to start it.
 
-### Adding an addon
+### Adding an addon from CurseForge
 Press "Add". Open the addon on curseforge.com and find **Project ID** in the "About Project" box on the right side of the page.
 Paste the Project ID (and the page URL if you like, it's only for your own reference) and press "Add". The addon is installed when the dialog closes.
 If the Project ID is in the clipboard when you press "Add" it's filled in for you.
 
 Some addon authors don't allow downloads outside the CurseForge app (Deadly Boss Mods is one). Those show "Manual download" in the table, add them from GitHub instead if they are there (see below).
 
+Addons added with an old curse.com URL show "Needs Project ID": add them again with their Project ID and the old entry is updated.
+
 ### Adding an addon from GitHub
 Many addons (Deadly Boss Mods, BigWigs, WeakAuras...) publish their zip files as GitHub releases. Press "Add", paste the addon's GitHub page URL, like `https://github.com/DeadlyBossMods/DeadlyBossMods`, leave Project ID empty and press "Add".
 The app picks the zip for your WoW version from the newest releases (full releases before pre-releases). It only works for addons that attach zip files to their releases, some (like Details and ElvUI) don't.
 
-Without a login GitHub allows 60 checks an hour, about one per GitHub addon on each update. If you have many GitHub addons, create a token at https://github.com/settings/tokens (no permissions needed) and put it in `github_token` in `config.json`.
+### Adding an addon from WoWInterface
+Press "Add", paste the addon's WoWInterface page URL, like `https://www.wowinterface.com/downloads/info5108-Clique.html`, leave Project ID empty and press "Add".
+A WoWInterface addon has just one file, usually made for all WoW versions, so it's installed whatever WoW version you chose. The add dialog shows when it was last uploaded, check that it's not years old.
+Addons added with an old WoWInterface URL (like `.../downloads/download5108-Clique`) are updated this way too.
 
-Addons added with an old curse.com URL show "Needs Project ID": add them again with their Project ID and the old entry is updated.
+### GitHub limit
+Without a login GitHub allows 60 checks an hour, about one per GitHub addon on each update. If you have many GitHub addons, create a token at https://github.com/settings/tokens (no permissions needed) and put it in `github_token` in `config.json`.
 
 ### The checkboxes
 If "Auto update on launch" is checked the app will direct on start do a check for and do update on all addons in the table.

@@ -36,12 +36,14 @@ public class FetchNewAddonWorker extends SwingWorker<String, Addon> {
 				addCurseForgeAddon(pid);
 			} else if (GitHub.parseRepo(url) != null) {
 				addGitHubAddon(GitHub.parseRepo(url));
+			} else if (WoWInterface.parseId(url) > 0) {
+				addWoWInterfaceAddon(WoWInterface.parseId(url));
 			} else if (CurseForge.slugFromUrl(url) != null) {
 				updateStatus("A CurseForge addon needs its Project ID.\n"
 						+ "Open the addon page, find \"Project ID\" in the About Project box and enter it.", 1);
 				return "Failed";
 			} else if (url.isEmpty()) {
-				updateStatus("Enter a CurseForge Project ID or a GitHub URL", 1);
+				updateStatus("Enter a CurseForge Project ID, or a GitHub or WoWInterface URL", 1);
 				return "Failed";
 			} else {
 				addLegacyAddon();
@@ -83,8 +85,9 @@ public class FetchNewAddonWorker extends SwingWorker<String, Addon> {
 			}
 			// An addon from the old (pre API) days, give it the project id instead of adding a duplicate
 			for (Addon addon : AddonDowner.allAddons) {
+				// only old curse.com/curseforge.com entries, never addons from other sources
 				if (addon.getProjectId() == 0
-						&& GitHub.parseRepo(addon.getUrl()) == null
+						&& CurseForge.slugFromUrl(addon.getUrl()) != null
 						&& ((slug != null && slug.equals(CurseForge.slugFromUrl(addon.getUrl())))
 						|| mod.getName().equalsIgnoreCase(addon.getName()))) {
 					addon.setProjectId(pid);
@@ -142,6 +145,35 @@ public class FetchNewAddonWorker extends SwingWorker<String, Addon> {
 			AddonDowner.allAddons.add(new Addon(0, name, repoUrl));
 		}
 		updateStatus("Added " + name, 90);
+	}
+
+	private void addWoWInterfaceAddon(int addonId) throws IOException {
+		String infoUrl = WoWInterface.infoUrl(addonId);
+		synchronized (AddonDowner.allAddons) {
+			for (Addon addon : AddonDowner.allAddons) {
+				if (WoWInterface.parseId(addon.getUrl()) == addonId) {
+					updateStatus(addon.getName() + " is already in the list", 90);
+					return;
+				}
+			}
+		}
+
+		updateStatus("Looking up WoWInterface addon " + addonId, 10);
+		WoWInterface.FileDetails file = new WoWInterface().getDetails(addonId);
+		updateStatus("Found: " + file.getName() + " " + file.getVersion() + ", uploaded " + file.getDateText(), 60);
+
+		String name;
+		synchronized (AddonDowner.allAddons) {
+			for (Addon addon : AddonDowner.allAddons) {
+				if (WoWInterface.parseId(addon.getUrl()) == addonId) {
+					updateStatus(addon.getName() + " is already in the list", 90);
+					return;
+				}
+			}
+			name = Addon.findByName(file.getName()) == null ? file.getName() : file.getName() + " (WoWInterface)";
+			AddonDowner.allAddons.add(new Addon(0, name, infoUrl));
+		}
+		updateStatus("Added " + name + " from WoWInterface", 90);
 	}
 
 	/**
