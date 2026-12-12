@@ -2,13 +2,12 @@ package com.addondowner;
 
 import com.google.gson.Gson;
 
-import java.io.*;
-import java.net.HttpURLConnection;
-import java.net.URL;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
+import java.io.File;
+import java.io.IOException;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -20,7 +19,6 @@ import java.util.regex.Pattern;
 public class CurseForge {
 
 	private static final String API = "https://api.curseforge.com/v1/";
-	private static final String USER_AGENT = "AddonDowner";
 	private static final int HASH_ALGO_SHA1 = 1;
 
 	public static class FileHash {
@@ -212,118 +210,27 @@ public class CurseForge {
 		if (!file.isDownloadable()) {
 			throw new IOException("The author of this addon does not allow downloads outside the CurseForge app");
 		}
-		if (!dir.exists() && !dir.mkdirs()) {
-			throw new IOException("Could not create " + dir);
-		}
-		String safeName = new File(file.fileName).getName();
-		File target = new File(dir, file.id + "-" + safeName);
-		String expectedSha1 = file.getSha1();
-
-		if (target.exists() && expectedSha1 != null && expectedSha1.equalsIgnoreCase(sha1(target))) {
-			System.out.println("Have cached " + target);
-			return target;
-		}
-
-		File tmp = new File(dir, target.getName() + ".part");
-		HttpURLConnection connection = open(file.downloadUrl, false);
-		try {
-			int status = connection.getResponseCode();
-			if (status != 200) {
-				throw new IOException("Download failed, HTTP " + status + " from " + file.downloadUrl);
-			}
-			try (InputStream in = connection.getInputStream(); OutputStream out = new FileOutputStream(tmp)) {
-				byte[] buffer = new byte[64 * 1024];
-				int read;
-				while ((read = in.read(buffer)) != -1) {
-					out.write(buffer, 0, read);
-				}
-			}
-		} finally {
-			connection.disconnect();
-		}
-
-		if (expectedSha1 != null) {
-			String actual = sha1(tmp);
-			if (!expectedSha1.equalsIgnoreCase(actual)) {
-				tmp.delete();
-				throw new IOException("Downloaded file is corrupt (SHA-1 " + actual + ", expected " + expectedSha1 + ")");
-			}
-		}
-		if (target.exists()) {
-			target.delete();
-		}
-		if (!tmp.renameTo(target)) {
-			throw new IOException("Could not rename " + tmp + " to " + target);
-		}
-		System.out.println("Downloaded " + target);
-		return target;
+		File target = new File(dir, file.id + "-" + Http.safeFileName(file.fileName));
+		return Http.download(file.downloadUrl, target, "SHA-1", file.getSha1());
 	}
 
 	private String get(String path) throws IOException {
 		if (apiKey == null || apiKey.trim().isEmpty()) {
 			throw new IOException("No CurseForge API key configured");
 		}
-		HttpURLConnection connection = open(API + path, true);
+		Map<String, String> headers = new LinkedHashMap<String, String>();
+		headers.put("Accept", "application/json");
+		headers.put("x-api-key", apiKey.trim());
 		try {
-			int status = connection.getResponseCode();
-			if (status == 403) {
+			return Http.get(API + path, headers);
+		} catch (Http.HttpStatusException e) {
+			if (e.getStatus() == 403) {
 				throw new IOException("CurseForge rejected the API key (HTTP 403) for " + path);
 			}
-			if (status == 404) {
+			if (e.getStatus() == 404) {
 				throw new IOException("Not found on CurseForge: " + path);
 			}
-			if (status != 200) {
-				throw new IOException("CurseForge API error HTTP " + status + " for " + path);
-			}
-			try (InputStream in = connection.getInputStream()) {
-				return readAll(in);
-			}
-		} finally {
-			connection.disconnect();
-		}
-	}
-
-	private HttpURLConnection open(String url, boolean api) throws IOException {
-		HttpURLConnection connection = (HttpURLConnection) new URL(url).openConnection();
-		connection.setConnectTimeout(AddonDowner.HTTP_TIMEOUT);
-		connection.setReadTimeout(AddonDowner.HTTP_TIMEOUT);
-		connection.setInstanceFollowRedirects(true);
-		connection.setRequestProperty("User-Agent", USER_AGENT);
-		if (api) {
-			connection.setRequestProperty("Accept", "application/json");
-			connection.setRequestProperty("x-api-key", apiKey.trim());
-		}
-		return connection;
-	}
-
-	private static String readAll(InputStream in) throws IOException {
-		Reader reader = new InputStreamReader(in, "UTF-8");
-		StringBuilder sb = new StringBuilder();
-		char[] buffer = new char[8192];
-		int read;
-		while ((read = reader.read(buffer)) != -1) {
-			sb.append(buffer, 0, read);
-		}
-		return sb.toString();
-	}
-
-	static String sha1(File file) throws IOException {
-		try {
-			MessageDigest digest = MessageDigest.getInstance("SHA-1");
-			try (InputStream in = new FileInputStream(file)) {
-				byte[] buffer = new byte[64 * 1024];
-				int read;
-				while ((read = in.read(buffer)) != -1) {
-					digest.update(buffer, 0, read);
-				}
-			}
-			StringBuilder sb = new StringBuilder();
-			for (byte b : digest.digest()) {
-				sb.append(String.format("%02x", b));
-			}
-			return sb.toString();
-		} catch (NoSuchAlgorithmException e) {
-			throw new IOException(e);
+			throw new IOException("CurseForge API error HTTP " + e.getStatus() + " for " + path);
 		}
 	}
 

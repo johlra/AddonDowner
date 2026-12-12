@@ -16,7 +16,13 @@ Press "Add". Open the addon on curseforge.com and find **Project ID** in the "Ab
 Paste the Project ID (and the page URL if you like, it's only for your own reference) and press "Add". The addon is installed when the dialog closes.
 If the Project ID is in the clipboard when you press "Add" it's filled in for you.
 
-Some addon authors don't allow downloads outside the CurseForge app (Deadly Boss Mods is one). Those show "Manual download" in the table, download them by hand or get them from their GitHub page.
+Some addon authors don't allow downloads outside the CurseForge app (Deadly Boss Mods is one). Those show "Manual download" in the table, add them from GitHub instead if they are there (see below).
+
+### Adding an addon from GitHub
+Many addons (Deadly Boss Mods, BigWigs, WeakAuras...) publish their zip files as GitHub releases. Press "Add", paste the addon's GitHub page URL, like `https://github.com/DeadlyBossMods/DeadlyBossMods`, leave Project ID empty and press "Add".
+The app picks the zip for your WoW version from the newest releases (full releases before pre-releases). It only works for addons that attach zip files to their releases, some (like Details and ElvUI) don't.
+
+Without a login GitHub allows 60 checks an hour, about one per GitHub addon on each update. If you have many GitHub addons, create a token at https://github.com/settings/tokens (no permissions needed) and put it in `github_token` in `config.json`.
 
 Addons added with an old curse.com URL show "Needs Project ID": add them again with their Project ID and the old entry is updated.
 

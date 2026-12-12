@@ -34,12 +34,14 @@ public class FetchNewAddonWorker extends SwingWorker<String, Addon> {
 			int pid = projectId > 0 ? projectId : CurseForge.parseProjectId(url);
 			if (pid > 0) {
 				addCurseForgeAddon(pid);
+			} else if (GitHub.parseRepo(url) != null) {
+				addGitHubAddon(GitHub.parseRepo(url));
 			} else if (CurseForge.slugFromUrl(url) != null) {
 				updateStatus("A CurseForge addon needs its Project ID.\n"
 						+ "Open the addon page, find \"Project ID\" in the About Project box and enter it.", 1);
 				return "Failed";
 			} else if (url.isEmpty()) {
-				updateStatus("Enter a CurseForge Project ID (and the addon URL if you like)", 1);
+				updateStatus("Enter a CurseForge Project ID or a GitHub URL", 1);
 				return "Failed";
 			} else {
 				addLegacyAddon();
@@ -82,6 +84,7 @@ public class FetchNewAddonWorker extends SwingWorker<String, Addon> {
 			// An addon from the old (pre API) days, give it the project id instead of adding a duplicate
 			for (Addon addon : AddonDowner.allAddons) {
 				if (addon.getProjectId() == 0
+						&& GitHub.parseRepo(addon.getUrl()) == null
 						&& ((slug != null && slug.equals(CurseForge.slugFromUrl(addon.getUrl())))
 						|| mod.getName().equalsIgnoreCase(addon.getName()))) {
 					addon.setProjectId(pid);
@@ -93,11 +96,52 @@ public class FetchNewAddonWorker extends SwingWorker<String, Addon> {
 					return;
 				}
 			}
-			Addon addon = new Addon(0, mod.getName(), mod.getWebsiteUrl());
+			// names must be unique, the table finds addons by name
+			String name = Addon.findByName(mod.getName()) == null ? mod.getName() : mod.getName() + " (CurseForge)";
+			Addon addon = new Addon(0, name, mod.getWebsiteUrl());
 			addon.setProjectId(pid);
 			AddonDowner.allAddons.add(addon);
 		}
-		updateStatus("Added " + mod.getName(), 90);
+		updateStatus("Added " + mod.getName() + " from CurseForge", 90);
+	}
+
+	private void addGitHubAddon(String[] repo) throws IOException {
+		String repoUrl = GitHub.repoUrl(repo);
+		synchronized (AddonDowner.allAddons) {
+			for (Addon addon : AddonDowner.allAddons) {
+				if (GitHub.sameRepo(addon.getUrl(), repoUrl)) {
+					updateStatus(addon.getName() + " is already in the list", 90);
+					return;
+				}
+			}
+		}
+
+		updateStatus("Looking at the releases of " + repoUrl, 10);
+		GitHub.Match match = new GitHub(Preference.GITHUB_TOKEN()).findLatest(repo, Preference.WOW_VERSION_TYPE_ID());
+		String name = repo[1];
+		if (match == null) {
+			updateStatus("Warning: no file for " + Preference.WOW_VERSION_NAME() + " in the newest releases, adding it anyway", 60);
+		} else {
+			if (match.getName() != null && !match.getName().trim().isEmpty()) {
+				name = match.getName().trim();
+			}
+			updateStatus("Latest for " + Preference.WOW_VERSION_NAME() + ": " + match.getAsset().getName()
+					+ (match.getRelease().isPrerelease() ? " (pre-release)" : ""), 60);
+		}
+
+		synchronized (AddonDowner.allAddons) {
+			for (Addon addon : AddonDowner.allAddons) {
+				if (GitHub.sameRepo(addon.getUrl(), repoUrl)) {
+					updateStatus(addon.getName() + " is already in the list", 90);
+					return;
+				}
+			}
+			if (Addon.findByName(name) != null) {
+				name = name + " (" + repo[0] + ")";
+			}
+			AddonDowner.allAddons.add(new Addon(0, name, repoUrl));
+		}
+		updateStatus("Added " + name, 90);
 	}
 
 	/**

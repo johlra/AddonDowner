@@ -61,7 +61,8 @@ public class Preference {
 				"network_check_url",
 				"curseforge_api_key",
 				"wow_version_type_id",
-				"wow_version_name"};
+				"wow_version_name",
+				"github_token"};
 		if(null == prefs){
 			prefs = new Preference[0];
 		}
@@ -236,6 +237,12 @@ public class Preference {
 	}
 	public static void WOW_VERSION_TYPE_ID(int value) {
 		setPref("wow_version_type_id", value);
+	}
+
+	/** Optional, raises GitHub's limit from 60 to 5000 API calls an hour. */
+	public static String GITHUB_TOKEN() {
+		Object value = getPref("github_token");
+		return value == null ? "" : String.valueOf(value).trim();
 	}
 
 	public static String WOW_VERSION_NAME() {

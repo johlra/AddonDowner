@@ -35,6 +35,8 @@ public class UpdateWorker extends SwingWorker<String, Addon> {
 		try {
 			if (addon.isCurseForge()) {
 				updateFromCurseForge();
+			} else if (GitHub.parseRepo(addon.getUrl()) != null) {
+				updateFromGitHub(GitHub.parseRepo(addon.getUrl()));
 			} else if (CurseForge.slugFromUrl(addon.getUrl()) != null) {
 				setStatus("Needs Project ID, add it again");
 			} else {
@@ -76,19 +78,48 @@ public class UpdateWorker extends SwingWorker<String, Addon> {
 		setStatus("Downloading " + file.getDisplayName());
 		File zip = curseForge.download(file, new File(AddonDowner.TEMP_FILE_DIR));
 		setProgress(50);
+		install(zip, file.getId(), file.getDownloadUrl(), file.getDisplayName());
+	}
 
+	private void updateFromGitHub(String[] repo) throws IOException {
+		GitHub gitHub = new GitHub(Preference.GITHUB_TOKEN());
+		GitHub.Match match = gitHub.findLatest(repo, Preference.WOW_VERSION_TYPE_ID());
+		setProgress(20);
+
+		if (match == null) {
+			setStatus("No file for " + Preference.WOW_VERSION_NAME());
+			return;
+		}
+		GitHub.Asset asset = match.getAsset();
+		if (asset.getId() == addon.getFileId() && !addon.getVersionDownloadPage().isEmpty()) {
+			setStatus("Up to date (" + addon.getVersion() + ")");
+			return;
+		}
+
+		setStatus("Downloading " + asset.getName());
+		File zip = gitHub.download(asset, new File(AddonDowner.TEMP_FILE_DIR));
+		setProgress(50);
+		install(zip, asset.getId(), asset.getDownloadUrl(), match.getRelease().getTagName());
+	}
+
+	/**
+	 * Unzips into the WoW addon dir and remembers what is installed.
+	 *
+	 * @param fallbackVersion shown if the toc files have no version
+	 */
+	private void install(File zip, long fileId, String downloadUrl, String fallbackVersion) throws IOException {
 		setStatus("Extracting");
 		ZipHandler zipHandler = new ZipHandler(zip.getPath(), Preference.WOW_ADDON_DIR());
 		zipHandler.unzip();
 		String version = zipHandler.getUniqueVersion();
 		if (version == null || version.isEmpty()) {
-			version = file.getDisplayName();
+			version = fallbackVersion;
 		}
 		setProgress(96);
 
 		synchronized (AddonDowner.allAddons) {
-			addon.setFileId(file.getId());
-			addon.setVersionDownloadPage(file.getDownloadUrl());
+			addon.setFileId(fileId);
+			addon.setVersionDownloadPage(downloadUrl);
 			addon.setVersion(version);
 		}
 		setStatus("Updated to " + version);

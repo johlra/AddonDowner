@@ -1,7 +1,9 @@
 package com.addondowner;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Created by johlar on 01/04/15.
@@ -68,25 +70,27 @@ public class Toc {
 		this.title = title;
 	}
 
+	/**
+	 * The version most of the addon dirs in a zip have, e.g. "12.1.27" for DBM where one module has a git hash as version.
+	 */
 	public static String getUniqueVersion(List<Toc> tocs) {
-		String version = "";
-		if (tocs.size() == 1) {
-			version = tocs.get(0).getVersion();
-		} else {
-			List<String> uniqueVersion = new ArrayList<String>();
-			for (Toc toc : tocs) {
-				if (!uniqueVersion.contains(toc.getVersion()) && !toc.getVersion().equals("")) {
-					uniqueVersion.add(toc.getVersion());
-				}
-			}
-			for (String ver : uniqueVersion) {
-				if (version.length() > 0) {
-					version += ", ";
-				}
-				version += ver;
+		Map<String, Integer> counts = new LinkedHashMap<String, Integer>();
+		for (Toc toc : tocs) {
+			String version = toc.getVersion();
+			if (version != null && !version.isEmpty()) {
+				Integer count = counts.get(version);
+				counts.put(version, count == null ? 1 : count + 1);
 			}
 		}
-		return version;
+		String best = "";
+		int bestCount = 0;
+		for (Map.Entry<String, Integer> entry : counts.entrySet()) {
+			if (entry.getValue() > bestCount) {
+				best = entry.getKey();
+				bestCount = entry.getValue();
+			}
+		}
+		return best;
 	}
 
 	public static String getUniqueTitle(List<Toc> tocs) {
